@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لائیو ٹریکنگ — 3 Star Home Delivery</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--g:#12295c;--gd:#c9973a;--bg:#f4f5f8;--c:#fff;--t:#1c2133;--m:#667085;--l:#dde1ea;--ok:#146c43;--r:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.7 "Noto Naskh Arabic",Tahoma,Arial,sans-serif}
+header{background:var(--g);color:#fff;padding:12px;text-align:center;border-bottom:3px solid var(--gd)}
+header h1{margin:0;font-size:19px}
+main{padding:12px;max-width:650px;margin:auto}
+.card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+#map{height:260px;border-radius:10px;border:1px solid var(--l);margin-top:8px;z-index:1}
+.line{border-bottom:1px dashed var(--l);padding:8px 0}
+.line:last-child{border-bottom:0}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;background:#eef2fb;color:var(--g);font-weight:700}
+.badge.green{background:#e6f6ed;color:var(--ok)}
+.oldp{text-decoration:line-through;color:var(--r);margin-left:6px;font-size:14px}
+.newp{color:var(--ok);font-weight:700}
+.muted{color:var(--m);font-size:14px}
+.total{background:var(--g);color:#fff;border-radius:10px;padding:10px 14px;font-size:21px;font-weight:700;display:flex;justify-content:space-between;margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>🛵 3 Star Home Delivery — لائیو آرڈر ٹریکنگ</h1></header>
+<main id="app"><div class="card">آرڈر کی تفصیل لوڈ ہو رہی ہے...</div></main>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBOHe8nA_O3LjN-YqNpUJ7cfkQZkG_UFVo",
+  authDomain: "star-delivery-f8881.firebaseapp.com",
+  databaseURL: "https://star-delivery-f8881-default-rtdb.firebaseio.com",
+  projectId: "star-delivery-f8881",
+  storageBucket: "star-delivery-f8881.firebasestorage.app",
+  messagingSenderId: "712209375331",
+  appId: "1:712209375331:web:bf76bce3918f675bfcd856",
+  measurementId: "G-LL2YRK1TYB"
+};
+firebase.initializeApp(firebaseConfig);
+const rtdb = firebase.database();
+
+const params = new URLSearchParams(location.search);
+const orderId = params.get('order');
+const token = params.get('token');
+let map = null, marker = null;
+
+function rs(n){ return 'Rs ' + Math.round(Number(n)||0).toLocaleString('en-PK'); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>'&#'+c.charCodeAt(0)+';'); }
+
+if(!orderId){
+  document.getElementById('app').innerHTML = '<div class="card"><b>❌ غلط ٹریکنگ لنک</b><p class="muted">برائے مہربانی صحیح لنک کھولیں۔</p></div>';
+} else {
+  rtdb.ref('orders/' + orderId).on('value', snap => {
+    const o = snap.val();
+    if(!o){
+      document.getElementById('app').innerHTML = '<div class="card"><b>آرڈر نہیں ملا</b></div>';
+      return;
+    }
+    if(token && o.trackingToken && token !== o.trackingToken){
+      document.getElementById('app').innerHTML = '<div class="card"><b>🔒 یہ لنک درست نہیں ہے</b></div>';
+      return;
+    }
+    render(o);
+  });
+}
+
+function updateMap(loc){
+  if(!loc || !loc.lat || !loc.lng) return;
+  if(!map){
+    map = L.map('map').setView([loc.lat, loc.lng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+    marker = L.marker([loc.lat, loc.lng]).addTo(map).bindPopup('<b>آپ کا رائڈر یہاں ہے 🛵</b>').openPopup();
+  } else {
+    marker.setLatLng([loc.lat, loc.lng]);
+    map.panTo([loc.lat, loc.lng]);
+  }
+}
+
+function render(o){
+  const lines = o.lines || [];
+  const boughtCount = lines.filter(l => l.purchased).length;
+  const loc = o.riderLocation;
+
+  document.getElementById('app').innerHTML = `
+    <div class="card">
+      <div class="row sp">
+        <h3 style="margin:0">آرڈر نمبر ${o.no}</h3>
+        <span class="badge ${o.status==='done'?'green':''}">${o.status==='done'?'✅ پہنچا دیا گیا':'🚚 خریداری / راستے میں'}</span>
+      </div>
+      <div class="muted" style="margin-top:4px">
+        <b>رائڈر:</b> ${esc(o.riderName || 'ابھی مقرر نہیں ہوا')}
+        ${o.custName ? ' • <b>گاہک:</b> ' + esc(o.custName) : ''}
+      </div>
+      <div style="margin-top:10px">
+        <b>📍 رائڈر کی لائیو لوکیشن:</b>
+        ${loc ? '<span class="muted">آخری اپ ڈیٹ: ' + new Date(loc.updatedAt).toLocaleTimeString('ur-PK') + '</span>' : '<div class="muted">رائڈر کی لائیو لوکیشن ابھی آن نہیں ہوئی۔ جیسے ہی رائڈر سفر شروع کرے گا، یہاں نقشے پر نظر آئے گی۔</div>'}
+        ${loc ? '<div id="map"></div>' : ''}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row sp">
+        <h3 style="margin:0">🛒 اشیاء کی صورتحال</h3>
+        <span class="badge green">${boughtCount} / ${lines.length} خرید لی گئیں</span>
+      </div>
+      <div style="margin-top:8px">
+        ${lines.map(l => {
+          const est = Number(l.estimatedPrice ?? l.price ?? 0);
+          const act = Number(l.actualPrice ?? l.price ?? 0);
+          const changed = est !== act;
+          return `
+            <div class="line">
+              <div class="row sp">
+                <span>${l.purchased ? '✅' : '⏳'} <b>${esc(l.name)}</b> <span class="muted">(${l.qty} ${esc(l.unit)})</span></span>
+                <b>${rs(l.amt)}</b>
+              </div>
+              <div class="muted" style="margin-right:24px">
+                ${l.purchased ? '<span style="color:#146c43">خرید لیا گیا</span>' : 'ابھی باقی ہے'}
+                ${changed ? ' • ریٹ تبدیل ہوا: <span class="oldp">' + rs(est) + '</span> <span class="newp">' + rs(act) + '</span>' : ' • ریٹ: ' + rs(act)}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row sp"><span>اشیاء کی رقم</span><b>${rs(lines.reduce((a,l)=>a+Math.round(Number(l.amt)||0),0))}</b></div>
+      ${o.comm ? '<div class="row sp"><span>سروس چارجز</span><b>' + rs(o.comm) + '</b></div>' : ''}
+      ${o.fee ? '<div class="row sp"><span>ڈیلیوری چارجز</span><b>' + rs(o.fee) + '</b></div>' : ''}
+      ${o.disc ? '<div class="row sp"><span>رعایت</span><b>- ' + rs(o.disc) + '</b></div>' : ''}
+      <div class="total"><span>کل بل</span><span>${rs(o.total)}</span></div>
+    </div>
+  `;
+  if(loc) setTimeout(() => updateMap(loc), 50);
+}
+</script>
+</body>
+</html>

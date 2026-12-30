@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رائڈر پینل — 3 Star Home Delivery</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--g:#12295c;--gd:#c9973a;--bg:#f4f5f8;--c:#fff;--t:#1c2133;--m:#667085;--l:#dde1ea;--r:#b3261e;--ok:#146c43}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.7 "Noto Naskh Arabic",Tahoma,Arial,sans-serif}
+header{background:var(--g);color:#fff;padding:12px;text-align:center;border-bottom:3px solid var(--gd);position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:19px}
+main{padding:12px;max-width:600px;margin:auto}
+.card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.btn{background:var(--g);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit;font-weight:600}
+.btn.ok{background:var(--ok)}
+.btn.warn{background:var(--gd);color:var(--g)}
+.btn.red{background:var(--r)}
+input{border:1px solid var(--l);border-radius:8px;padding:6px 10px;font:inherit;width:110px;background:#fff}
+.line{border-bottom:1px dashed var(--l);padding:10px 0}
+.line:last-child{border-bottom:0}
+.done{opacity:0.75;background:#eefaf3;border-radius:8px;padding:8px;margin-bottom:6px}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:13px;background:#eef2fb;color:var(--g)}
+.badge.green{background:#e6f6ed;color:var(--ok)}
+.muted{color:var(--m);font-size:14px}
+#gpsStatus{font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>🛵 رائڈر پینل — 3 Star Delivery</h1></header>
+<main id="app"><div class="card">لوڈ ہو رہا ہے...</div></main>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBOHe8nA_O3LjN-YqNpUJ7cfkQZkG_UFVo",
+  authDomain: "star-delivery-f8881.firebaseapp.com",
+  databaseURL: "https://star-delivery-f8881-default-rtdb.firebaseio.com",
+  projectId: "star-delivery-f8881",
+  storageBucket: "star-delivery-f8881.firebasestorage.app",
+  messagingSenderId: "712209375331",
+  appId: "1:712209375331:web:bf76bce3918f675bfcd856",
+  measurementId: "G-LL2YRK1TYB"
+};
+firebase.initializeApp(firebaseConfig);
+const rtdb = firebase.database();
+
+const params = new URLSearchParams(location.search);
+const orderId = params.get('order');
+const riderNameParam = params.get('rider') || 'رائڈر';
+let watchId = null;
+let orderData = null;
+
+function rs(n){ return 'Rs ' + Math.round(Number(n)||0).toLocaleString('en-PK'); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>'&#'+c.charCodeAt(0)+';'); }
+
+if(!orderId){
+  document.getElementById('app').innerHTML = '<div class="card"><b>❌ غلط لنک!</b><p class="muted">ایڈمن سافٹ ویئر سے رائڈر کا درست لنک کھولیں۔</p></div>';
+} else {
+  const orderRef = rtdb.ref('orders/' + orderId);
+  orderRef.on('value', snap => {
+    orderData = snap.val();
+    if(!orderData){
+      document.getElementById('app').innerHTML = '<div class="card"><b>آرڈر نہیں ملا</b><p class="muted">ہو سکتا ہے یہ آرڈر منسوخ یا ڈیلیٹ کر دیا گیا ہو۔</p></div>';
+      return;
+    }
+    render();
+  });
+}
+
+function startGPS(){
+  if(!navigator.geolocation){ alert('آپ کے موبائل میں GPS سپورٹ نہیں ہے'); return; }
+  if(watchId !== null){
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    document.getElementById('gpsStatus').textContent = 'بند';
+    document.getElementById('gpsBtn').textContent = '📍 لائیو GPS شروع کریں';
+    return;
+  }
+  document.getElementById('gpsStatus').textContent = 'تلاش جاری...';
+  document.getElementById('gpsBtn').textContent = '⏹ GPS بند کریں';
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const loc = {
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      acc: Math.round(pos.coords.accuracy),
+      updatedAt: Date.now()
+    };
+    rtdb.ref('orders/' + orderId + '/riderLocation').set(loc);
+    const el = document.getElementById('gpsStatus');
+    if(el) el.innerHTML = '<span style="color:#146c43">● آن لائن (اپ ڈیٹ ہو رہا ہے)</span>';
+  }, err => {
+    const el = document.getElementById('gpsStatus');
+    if(el) el.innerHTML = '<span style="color:#b3261e">GPS اجازت دیں (' + err.message + ')</span>';
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+}
+
+function toggleBought(idx, checked){
+  rtdb.ref('orders/' + orderId + '/lines/' + idx + '/purchased').set(checked);
+}
+
+function updatePrice(idx){
+  const inp = document.getElementById('price_' + idx);
+  const newPrice = Math.max(0, parseFloat(inp.value) || 0);
+  const line = orderData.lines[idx];
+  const oldPrice = Number(line.actualPrice ?? line.price ?? 0);
+  if(newPrice === oldPrice){ alert('نئی قیمت پرانی قیمت جیسی ہی ہے۔'); return; }
+  const reason = prompt('قیمت تبدیلی کی وجہ (اختیاری):', 'مارکیٹ ریٹ تبدیل ہوگیا') || '';
+
+  const qty = Number(line.qty) || 1;
+  const newAmt = Math.round(newPrice * qty);
+
+  // نئی کل رقم نکالیں
+  const linesCopy = orderData.lines.map((l, i) => i === idx ? {...l, actualPrice: newPrice, price: newPrice, amt: newAmt} : l);
+  const sub = linesCopy.reduce((a, l) => a + Math.round(Number(l.amt)||0), 0);
+  const newTotal = Math.max(0, sub + (Number(orderData.comm)||0) + (Number(orderData.fee)||0) - (Number(orderData.disc)||0));
+
+  const updates = {};
+  updates['orders/' + orderId + '/lines/' + idx + '/actualPrice'] = newPrice;
+  updates['orders/' + orderId + '/lines/' + idx + '/price'] = newPrice;
+  updates['orders/' + orderId + '/lines/' + idx + '/amt'] = newAmt;
+  updates['orders/' + orderId + '/total'] = newTotal;
+
+  // مین سافٹ ویئر کی قیمت بھی ڈائریکٹ اپ ڈیٹ کریں (اگر item id موجود ہو)
+  if(line.id){
+    updates['items/' + line.id + '/price'] = newPrice;
+  }
+
+  // لاگ محفوظ کریں
+  const logKey = rtdb.ref('priceLogs').push().key;
+  updates['priceLogs/' + logKey] = {
+    orderId,
+    orderNo: orderData.no,
+    itemId: line.id || '',
+    item: line.name,
+    old: oldPrice,
+    next: newPrice,
+    rider: orderData.riderName || riderNameParam,
+    reason,
+    at: Date.now()
+  };
+
+  rtdb.ref().update(updates).then(() => {
+    alert('✅ قیمت اپ ڈیٹ ہو گئی! کسٹمر اور مین سافٹ ویئر دونوں جگہ نئی قیمت چلی گئی ہے۔');
+  });
+}
+
+function markDelivered(){
+  if(!confirm('کیا آپ نے یہ آرڈر کسٹمر کو پہنچا دیا ہے؟')) return;
+  rtdb.ref('orders/' + orderId).update({ status: 'done', doneAt: Date.now() }).then(() => {
+    if(watchId !== null) navigator.geolocation.clearWatch(watchId);
+    alert('🎉 آرڈر مکمل ہو گیا!');
+  });
+}
+
+function render(){
+  const o = orderData;
+  const lines = o.lines || [];
+  const boughtCount = lines.filter(l => l.purchased).length;
+  const locText = o.riderLocation ? '● آن لائن (' + new Date(o.riderLocation.updatedAt).toLocaleTimeString('ur-PK') + ')' : 'بند';
+
+  document.getElementById('app').innerHTML = `
+    <div class="card">
+      <div class="row sp">
+        <h3 style="margin:0">آرڈر نمبر ${o.no}</h3>
+        <span class="badge ${o.status==='done'?'green':''}">${o.status==='done'?'✅ پہنچا دیا گیا':'🚚 جاری ہے'}</span>
+      </div>
+      <div class="muted" style="margin-top:6px">
+        <b>گاہک:</b> ${esc(o.custName || 'عام گاہک')}<br>
+        ${o.custPhone ? '<b>فون:</b> <a href="tel:' + esc(o.custPhone) + '" dir="ltr">' + esc(o.custPhone) + '</a><br>' : ''}
+        ${o.custAddress ? '<b>پتہ:</b> ' + esc(o.custAddress) : ''}
+      </div>
+      <div class="row sp" style="margin-top:12px">
+        <span>لوکیشن: <span id="gpsStatus">${locText}</span></span>
+        <button class="btn warn" id="gpsBtn" onclick="startGPS()">${watchId!==null?'⏹ GPS بند کریں':'📍 لائیو GPS شروع کریں'}</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row sp">
+        <h3 style="margin:0">🛒 خریداری چیک لسٹ</h3>
+        <span class="badge green">${boughtCount} / ${lines.length} خرید لی</span>
+      </div>
+      <div style="margin-top:8px">
+        ${lines.map((l, i) => `
+          <div class="line ${l.purchased?'done':''}">
+            <div class="row sp">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700">
+                <input type="checkbox" style="width:20px;height:20px" ${l.purchased?'checked':''} onchange="toggleBought(${i}, this.checked)">
+                ${esc(l.name)}
+              </label>
+              <b>${rs(l.amt)}</b>
+            </div>
+            <div class="muted" style="margin-right:28px">
+              مقدار: <b>${l.qty} ${esc(l.unit)}</b> | اندازاً ریٹ: ${rs(l.estimatedPrice ?? l.price)}
+            </div>
+            <div class="row" style="margin-top:6px;margin-right:28px">
+              <span class="muted">مارکیٹ ریٹ:</span>
+              <input id="price_${i}" type="number" min="0" step="any" value="${l.actualPrice ?? l.price}">
+              <button class="btn" style="padding:4px 10px;font-size:14px" onclick="updatePrice(${i})">قیمت بدلیں</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row sp"><span>اشیاء کی رقم:</span><b>${rs(lines.reduce((a,l)=>a+Math.round(Number(l.amt)||0),0))}</b></div>
+      ${o.comm ? '<div class="row sp"><span>سروس چارجز:</span><b>' + rs(o.comm) + '</b></div>' : ''}
+      ${o.fee ? '<div class="row sp"><span>ڈیلیوری چارجز:</span><b>' + rs(o.fee) + '</b></div>' : ''}
+      ${o.disc ? '<div class="row sp"><span>رعایت:</span><b>- ' + rs(o.disc) + '</b></div>' : ''}
+      <div class="row sp" style="font-size:20px;color:#12295c;border-top:2px solid #dde1ea;margin-top:8px;padding-top:8px">
+        <b>کل بل:</b><b>${rs(o.total)}</b>
+      </div>
+      ${o.status !== 'done' ? '<button class="btn ok" style="width:100%;margin-top:12px" onclick="markDelivered()">🏠 آرڈر کسٹمر کو پہنچا دیا</button>' : ''}
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

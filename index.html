@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 Star Home Delivery Service — ایڈمن پینل (لائیو)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--g:#12295c;--gd:#c9973a;--gl:#eef2fb;--bg:#f4f5f8;--c:#fff;--t:#1c2133;--m:#667085;--l:#dde1ea;--r:#b3261e;--ok:#146c43}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.7 "Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif}
+header{background:var(--g);color:#fff;padding:8px 12px;position:sticky;top:0;z-index:5;border-bottom:3px solid var(--gd)}
+header h1{margin:0;font-size:19px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.sync-badge{font-size:12px;background:#146c43;color:#fff;padding:2px 10px;border-radius:12px;font-weight:600}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:6px}
+nav button{background:transparent;color:#fff;border:0;padding:5px 12px;border-radius:8px;white-space:nowrap}
+nav button.on{background:var(--gd);color:var(--g);font-weight:700}
+main{padding:12px;max-width:1200px;margin:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--l);background:var(--c);border-radius:8px;padding:4px 12px}
+.btn,a.btn{background:var(--g);color:#fff;border:1px solid var(--g);border-radius:8px;padding:6px 14px;text-decoration:none;display:inline-block;cursor:pointer}
+.btn.ok{background:var(--ok);border-color:var(--ok)}
+.btn.gold{background:var(--gd);border-color:var(--gd);color:var(--g);font-weight:700}
+.red{color:var(--r)}.green{color:var(--ok)}
+input,select,textarea{border:1px solid var(--l);border-radius:8px;padding:5px 10px;width:100%;background:#fff}
+label{display:block;font-size:14px;color:var(--m);margin-top:8px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.pos{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.item{display:flex;flex-direction:column;align-items:center;padding:8px;line-height:1.5}
+.item.in{border:2px solid var(--gd);background:var(--gl)}
+.pic{width:64px;height:64px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:38px}
+.price{color:var(--g);font-weight:700}
+.muted{color:var(--m);font-size:14px}
+.line{border-bottom:1px dashed var(--l);padding:6px 0}
+.line input{width:80px;padding:2px 6px}
+.total{background:var(--g);color:#fff;border-radius:10px;padding:8px 12px;font-size:21px;font-weight:700;display:flex;justify-content:space-between;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px;border-bottom:1px solid var(--l);text-align:right}
+.scroll{overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stats .card{margin:0}.stats b{display:block;font-size:22px}
+dialog{border:0;border-radius:14px;padding:16px;width:min(460px,94vw);max-height:92vh;color:var(--t);background:#fff}
+dialog::backdrop{background:#0007}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;background:#eef2fb;color:var(--g);font-weight:700}
+.badge.green{background:#e6f6ed;color:var(--ok)}
+#toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:6px 18px;border-radius:20px;z-index:20;display:none;max-width:92vw}
+@media(max-width:850px){.pos{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    <span><bdi id="title">3 Star Home Delivery Service</bdi></span>
+    <span class="sync-badge" id="syncStatus">● Firebase سے منسلک ہو رہا ہے...</span>
+  </h1>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBOHe8nA_O3LjN-YqNpUJ7cfkQZkG_UFVo",
+  authDomain: "star-delivery-f8881.firebaseapp.com",
+  databaseURL: "https://star-delivery-f8881-default-rtdb.firebaseio.com",
+  projectId: "star-delivery-f8881",
+  storageBucket: "star-delivery-f8881.firebasestorage.app",
+  messagingSenderId: "712209375331",
+  appId: "1:712209375331:web:bf76bce3918f675bfcd856",
+  measurementId: "G-LL2YRK1TYB"
+};
+firebase.initializeApp(firebaseConfig);
+const rtdb = firebase.database();
+
+const NAME='3 Star Home Delivery Service',KEY='dukaan_v2';
+const CATS=['سبزی','پھل','گوشت','راشن','ڈیری','گھریلو','دیگر'];
+const UNITS=['کلو','آدھا کلو','پاؤ','تھیلا','درجن','عدد','پیکٹ','شاشہ','بوتل','لیٹر','گڈی'];
+const SEED=[
+['ٹماٹر','🍅',0,0,120],['آلو','🥔',0,0,80],['پیاز','🧅',0,0,100],['لہسن','🧄',0,0,500],['ادرک','🫚',0,0,450],['ہری مرچ','🌶️',0,0,200],['بینگن','🍆',0,0,100],['کھیرا','🥒',0,0,90],['گاجر','🥕',0,0,80],['بند گوبھی','🥬',0,0,70],['پھول گوبھی','🥦',0,0,90],['شملہ مرچ','🫑',0,0,180],['مٹر','🫛',0,0,160],['لیموں','🍋',0,0,200],['دھنیا پودینہ','🌿',0,5,30],
+['سیب','🍎',1,0,280],['کیلا','🍌',1,1,160],['مالٹا','🍊',1,1,200],['امرود','🍐',1,0,160],
+['مچھلی','🐟',2,0,800],['مرغی کا گوشت','🍗',2,0,650],['بڑا گوشت','🥩',2,0,1200],['چھوٹا گوشت','🍖',2,0,2400],
+['آٹا','🌾',3,0,120],['چاول','🍚',3,0,340],['چینی','🍬',3,0,170],['دال چنا','🫘',3,0,320],['گھی','🫙',3,0,560],['کوکنگ آئل','🛢️',3,4,580],['نمک','🧂',3,3,60],['چائے کی پتی','🍵',3,3,450],
+['دودھ','🥛',4,4,220],['دہی','🥣',4,0,240],['انڈے','🥚',4,1,360],['ڈبل روٹی','🍞',4,3,180],
+['صابن','🧼',5,2,100],['سرف','🧺',5,3,250],['ماچس','🔥',5,3,50]
+];
+
+const num=v=>Math.max(0,parseFloat(v)||0);
+const str=v=>String(v??'');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>str(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'Rs '+Math.round(Number(n)||0).toLocaleString('en-PK');
+const qt=n=>+(+n).toFixed(3);
+const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const when=d=>day(d)+' '+new Date(d).toTimeString().slice(0,5);
+const waNum=n=>{let d=str(n).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='92'+d.slice(1);else if(d.length===10&&d[0]==='3')d='92'+d;return d};
+const wa=(n,t)=>'https://wa.me/'+waNum(n)+(t?'?text='+encodeURIComponent(t):'');
+const opts=(a,v)=>[...new Set([...a,v])].filter(Boolean).map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+
+const blank=()=>({
+  v:2,
+  info:{name:NAME,phone:'0306-6196461',address:'Railway Road, Shakargarh',ctype:'rs',comm:0,baseUrl:location.origin + location.pathname.replace(/[^/]*$/,'')},
+  next:1,
+  riders:[],
+  priceLogs:[],
+  items:SEED.map((s,i)=>({id:'i'+i,name:s[0],emoji:s[1],cat:CATS[s[2]],unit:UNITS[s[3]],price:s[4]})),
+  shops:[],
+  customers:[],
+  orders:[],
+  payments:[]
+});
+
+let db;
+try{ const raw=localStorage.getItem(KEY); if(raw) db=JSON.parse(raw); }catch(e){}
+if(!db) db=blank();
+if(!db.info) db.info = blank().info;
+if(!db.info.baseUrl) db.info.baseUrl = location.origin + location.pathname.replace(/[^/]*$/,'');
+
+function save(){
+  try{ localStorage.setItem(KEY,JSON.stringify(db)); }catch(e){}
+}
+
+// Firebase لائیو سنک
+rtdb.ref('.info/connected').on('value', s=>{
+  const el = document.getElementById('syncStatus');
+  if(el){
+    el.textContent = s.val() ? '● لائیو آن لائن (Firebase)' : '○ آف لائن';
+    el.style.background = s.val() ? '#146c43' : '#b3261e';
+  }
+});
+
+rtdb.ref('orders').on('value', snap => {
+  const data = snap.val();
+  if(!data) return;
+  let changed = false;
+  Object.values(data).forEach(ro => {
+    const idx = db.orders.findIndex(x => x.id === ro.id);
+    if(idx >= 0){
+      db.orders[idx] = { ...db.orders[idx], ...ro };
+      changed = true;
+    }
+  });
+  if(changed){
+    save();
+    if(tab==='orders' || tab==='riders') show();
+  }
+});
+
+rtdb.ref('items').on('value', snap => {
+  const data = snap.val();
+  if(!data) return;
+  let changed = false;
+  Object.entries(data).forEach(([id, val]) => {
+    const item = db.items.find(x => x.id === id);
+    if(item && val && typeof val.price === 'number' && item.price !== val.price){
+      item.price = val.price;
+      changed = true;
+    }
+  });
+  if(changed){
+    save();
+    if(tab==='order' || tab==='items') show();
+    toast('🔄 رائڈر نے مارکیٹ ریٹ اپ ڈیٹ کیا، مین لسٹ میں بھی تبدیلی ہو گئی!');
+  }
+});
+
+rtdb.ref('priceLogs').on('value', snap => {
+  const data = snap.val();
+  if(!data) return;
+  db.priceLogs = Object.values(data).sort((a,b)=>a.at-b.at);
+  save();
+  if(tab==='riders') vRiders();
+});
+
+function syncOrderToCloud(s){
+  const c = cust(s.custId) || {};
+  const r = db.riders.find(x => x.id === s.riderId) || {};
+  const payload = {
+    ...s,
+    custName: c.name || 'عام گاہک',
+    custPhone: c.wa || '',
+    custAddress: c.address || '',
+    riderName: r.name || ''
+  };
+  rtdb.ref('orders/' + s.id).update(payload);
+}
+
+const $=s=>document.querySelector(s),dlg=$('#dlg');
+const cust=id=>db.customers.find(c=>c.id===id);
+const balance=id=>db.orders.filter(s=>s.custId===id&&s.status==='done').reduce((a,s)=>a+s.total-s.paid,0)-db.payments.filter(p=>p.custId===id).reduce((a,p)=>a+p.amt,0)+(cust(id)?.opening||0);
+
+let toastT;
+function toast(t){const x=$('#toast');x.textContent=t;x.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>x.style.display='none',3500)}
+function open_(h){dlg.innerHTML=h;if(!dlg.open)dlg.showModal();}
+const close_=()=>dlg.close();
+
+function getBase(){
+  let b = (db.info.baseUrl || '').trim();
+  if(!b) b = location.origin + location.pathname.replace(/[^/]*$/,'');
+  if(!b.endsWith('/')) b += '/';
+  return b;
+}
+const riderLink = s => `${getBase()}rider.html?order=${s.id}`;
+const trackLink = s => `${getBase()}track.html?order=${s.id}&token=${s.trackingToken}`;
+
+function copyText(txt, msg){
+  navigator.clipboard.writeText(txt).then(()=>toast(msg||'لنک کاپی ہو گیا!')).catch(()=>prompt('لنک کاپی کریں:', txt));
+}
+
+const TABS={order:'🛵 نیا آرڈر',orders:'📋 آرڈرز',riders:'🛵 رائڈرز / لائیو',cust:'👥 گاہک',items:'🥕 اشیاء',rep:'📊 کمائی',set:'⚙️ سیٹنگز'};
+let tab='order';
+function show(t){
+  tab=t||tab;
+  $('#title').textContent=db.info.name;
+  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="show('${k}')">${v}</button>`).join('');
+  ({order:vOrder,orders:vOrders,riders:vRiders,cust:vCust,items:vItems,rep:vRep,set:vSet})[tab]();
+}
+
+/* ---------- نیا آرڈر ---------- */
+const fresh=()=>({editId:'',custId:'',lines:[],ctype:db.info.ctype,rate:db.info.comm,fee:0,disc:0});
+let o=fresh(),q='',cat='سب';
+const sub=()=>o.lines.reduce((a,l)=>a+l.amt,0);
+const commission=()=>!o.lines.length?0:Math.round(o.ctype==='pct'?sub()*o.rate/100:o.rate);
+const total=()=>Math.max(0,sub()+commission()+o.fee-o.disc);
+
+function vOrder(){
+  $('#main').innerHTML=`<div class="pos">
+    <section>
+      <div class="row" style="flex-wrap:nowrap">
+        <input placeholder="🔍 چیز تلاش کریں…" value="${esc(q)}" oninput="q=this.value;grid()">
+        <button class="btn" style="white-space:nowrap" onclick="custom()">➕ کوئی اور چیز</button>
+      </div>
+      <div class="row" id="cats" style="margin:8px 0"></div>
+      <div class="grid" id="grid"></div>
+    </section>
+    <aside class="card" id="cart"></aside>
+  </div>`;
+  grid();drawCart();
+}
+function grid(){
+  const cats=['سب',...new Set([...CATS,...db.items.map(i=>i.cat)])];
+  $('#cats').innerHTML=cats.map(c=>`<button class="${c===cat?'btn':''}" onclick="cat='${c}';grid()">${esc(c)}</button>`).join('');
+  const list=db.items.filter(i=>(cat==='سب'||i.cat===cat)&&i.name.includes(q.trim()));
+  $('#grid').innerHTML=list.map(i=>`<button class="item ${o.lines.some(l=>l.id===i.id)?'in':''}" onclick="add('${i.id}')"><span class="pic">${esc(i.emoji||'🛒')}</span><b>${esc(i.name)}</b><span class="price">${rs(i.price)}</span></button>`).join('')||'<p class="muted">نہیں ملی۔</p>';
+}
+function add(id){
+  const i=db.items.find(x=>x.id===id); if(!i) return;
+  const l=o.lines.find(x=>x.id===id);
+  if(l){ l.qty=qt(l.qty+1); l.amt=Math.round(l.qty*l.price); }
+  else o.lines.push({id:i.id,name:i.name,unit:i.unit,qty:1,price:i.price,estimatedPrice:i.price,actualPrice:i.price,purchased:false,amt:Math.round(i.price)});
+  grid();drawCart();
+}
+function custom(){
+  open_(`<h3>کوئی اور چیز</h3><form onsubmit="event.preventDefault();const f=this;const q=num(f.q.value),p=num(f.p.value);o.lines.push({id:uid(),name:f.n.value.trim(),unit:f.u.value,qty:q,price:p,estimatedPrice:p,actualPrice:p,purchased:false,amt:Math.round(q*p)});close_();grid();drawCart();">
+  <label>چیز کا نام</label><input name="n" required>
+  <label>مقدار</label><input name="q" type="number" step="any" min="0.001" value="1" required>
+  <label>اکائی</label><select name="u">${opts(UNITS,'کلو')}</select>
+  <label>اندازاً ریٹ</label><input name="p" type="number" step="any" min="0" required>
+  <div class="row" style="margin-top:10px"><button class="btn">شامل کریں</button><button type="button" onclick="close_()">بند</button></div></form>`);
+}
+function setL(k,field,v){
+  const l=o.lines[k];
+  if(field==='qty') l.qty=qt(num(v));
+  if(field==='price'){ l.price=num(v); l.estimatedPrice=l.price; l.actualPrice=l.price; }
+  l.amt=Math.round(l.qty*l.price);
+  drawCart();
+}
+function drawCart(){
+  const c=cust(o.custId);
+  $('#cart').innerHTML=`
+    <label>گاہک منتخب کریں</label>
+    <select onchange="o.custId=this.value;drawCart()"><option value="">— نیا گاہک —</option>${db.customers.map(x=>`<option value="${x.id}" ${x.id===o.custId?'selected':''}>${esc(x.name)} ${esc(x.wa)}</option>`).join('')}</select>
+    <label>نام</label><input id="orderCustName" value="${esc(c?.name||'')}" placeholder="گاہک کا نام">
+    <label>واٹس ایپ فون</label><input id="orderCustPhone" type="tel" dir="ltr" value="${esc(c?.wa||'')}" placeholder="03xxxxxxxxx">
+    <label>پتہ</label><textarea id="orderCustAddress" rows="2" placeholder="گلی، محلہ">${esc(c?.address||'')}</textarea>
+    ${o.lines.map((l,k)=>`<div class="line"><div class="row sp"><b>${esc(l.name)}</b><b>${rs(l.amt)}</b><button class="red" onclick="o.lines.splice(${k},1);grid();drawCart()">✕</button></div>
+    <div class="row muted">مقدار <input type="number" step="any" value="${l.qty}" onchange="setL(${k},'qty',this.value)"> ${esc(l.unit)} • ریٹ <input type="number" step="any" value="${l.price}" onchange="setL(${k},'price',this.value)"></div></div>`).join('')||'<p class="muted">چیز شامل کرنے کے لیے اس پر کلک کریں۔</p>'}
+    <label>کمیشن / سروس چارجز</label><input type="number" min="0" value="${o.rate||''}" onchange="o.rate=num(this.value);drawCart()">
+    <label>ڈیلیوری چارجز</label><input type="number" min="0" value="${o.fee||''}" onchange="o.fee=num(this.value);drawCart()">
+    <label>رعایت</label><input type="number" min="0" value="${o.disc||''}" onchange="o.disc=num(this.value);drawCart()">
+    <div class="total"><span>کل بل</span><span>${rs(total())}</span></div>
+    <div class="row"><button class="btn ok" onclick="saveOrder()">✅ آرڈر محفوظ + لائیو بھیجیں</button><button onclick="o=fresh();show('order')">صاف کریں</button></div>
+  `;
+}
+function saveOrder(){
+  if(!o.lines.length) return toast('پہلے کوئی چیز شامل کریں');
+  const cn=$('#orderCustName').value.trim(), cw=$('#orderCustPhone').value.trim(), ca=$('#orderCustAddress').value.trim();
+  if(!cn||!cw||!ca) return toast('گاہک کا نام، فون اور پتہ درج کریں');
+  let cc=cust(o.custId);
+  if(!cc){ cc={id:uid(),name:cn,wa:cw,address:ca,opening:0}; db.customers.push(cc); o.custId=cc.id; }
+  else{ cc.name=cn; cc.wa=cw; cc.address=ca; }
+  const s={
+    id: uid(),
+    no: db.next++,
+    date: Date.now(),
+    doneAt: 0,
+    status: 'new',
+    paid: 0,
+    custId: o.custId,
+    riderId: '',
+    trackingToken: uid()+uid(),
+    lines: o.lines.map(l=>({...l})),
+    ctype: o.ctype,
+    rate: o.rate,
+    comm: commission(),
+    fee: o.fee,
+    disc: o.disc,
+    total: total()
+  };
+  db.orders.push(s);
+  save();
+  syncOrderToCloud(s);
+  o=fresh();
+  show('orders');
+  toast('✅ آرڈر نمبر '+s.no+' Firebase پر لائیو ہو گیا!');
+}
+
+/* ---------- آرڈرز ---------- */
+let filter='new';
+function vOrders(){
+  const list=db.orders.filter(s=>s.status===filter).reverse();
+  $('#main').innerHTML=`<div class="row" style="margin-bottom:10px">
+    <button class="${filter==='new'?'btn':''}" onclick="filter='new';vOrders()">پہنچانے والے (${db.orders.filter(s=>s.status==='new').length})</button>
+    <button class="${filter==='done'?'btn':''}" onclick="filter='done';vOrders()">پہنچا دیے</button>
+  </div>` + (list.map(s=>{
+    const c=cust(s.custId)||{name:'عام گاہک',wa:'',address:''};
+    const r=db.riders.find(x=>x.id===s.riderId);
+    const bought = (s.lines||[]).filter(l=>l.purchased).length;
+    const tUrl = trackLink(s);
+    const rUrl = riderLink(s);
+    const waMsg = `السلام علیکم ${c.name}!\nآپ کا آرڈر نمبر ${s.no} موصول ہو گیا ہے۔\nرائڈر کی لائیو لوکیشن، خریداری چیک لسٹ اور تازہ بل دیکھنے کے لیے نیچے لنک کھولیں:\n${tUrl}`;
+    return `<div class="card">
+      <div class="row sp">
+        <b>آرڈر ${s.no} — ${esc(c.name)}</b>
+        <b>${rs(s.total)}</b>
+      </div>
+      <div class="muted"><bdi dir="ltr">${when(s.date)}</bdi> • ${c.address?'📍 '+esc(c.address):''}</div>
+      <div class="row" style="margin:6px 0">
+        <span class="badge green">خریداری: ${bought} / ${(s.lines||[]).length}</span>
+        <span class="badge">رائڈر: ${esc(r?.name||'مقرر نہیں')}</span>
+        ${s.riderLocation?'<span class="badge green">📍 GPS آن لائن</span>':''}
+      </div>
+      <div class="muted">${(s.lines||[]).map(l=>(l.purchased?'✅ ':'⏳ ')+esc(l.name)+' ('+l.qty+' '+esc(l.unit)+' = '+rs(l.amt)+')').join('، ')}</div>
+      <div class="row" style="margin-top:10px">
+        ${s.status==='new'?`<button onclick="assignRider('${s.id}')">🛵 رائڈر مقرر</button>`:''}
+        <button class="btn gold" onclick="copyText('${tUrl}','کسٹمر ٹریکنگ لنک کاپی ہو گیا!')">🔗 کسٹمر لنک کاپی</button>
+        ${c.wa?`<a class="btn ok" target="_blank" rel="noopener" href="${esc(wa(c.wa, waMsg))}">📲 واٹس ایپ ٹریکنگ لنک</a>`:''}
+        <button class="btn" onclick="copyText('${rUrl}','رائڈر کا لنک کاپی ہو گیا!')">🛵 رائڈر لنک کاپی</button>
+        ${s.status==='new'?`<button onclick="deliver('${s.id}')">🏠 پہنچا دیا</button>`:''}
+        <button class="red" onclick="delOrder('${s.id}')">حذف</button>
+      </div>
+    </div>`;
+  }).join('') || '<p class="muted">کوئی آرڈر نہیں۔</p>');
+}
+
+function assignRider(id){
+  const s=db.orders.find(x=>x.id===id);
+  open_(`<h3>رائڈر مقرر کریں — آرڈر ${s.no}</h3>
+    <select id="rid"><option value="">منتخب کریں</option>${db.riders.filter(r=>r.active).map(r=>`<option value="${r.id}" ${s.riderId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="setRider('${id}',$('#rid').value);close_();show('orders')">محفوظ + سنک کریں</button><button onclick="close_()">بند</button></div>`);
+}
+function setRider(id,rid){
+  const s=db.orders.find(x=>x.id===id);
+  if(s){ s.riderId=rid; save(); syncOrderToCloud(s); }
+}
+function deliver(id){
+  const s=db.orders.find(x=>x.id===id);
+  if(!s) return;
+  s.paid=s.total; s.status='done'; s.doneAt=Date.now();
+  save(); syncOrderToCloud(s); vOrders();
+}
+function delOrder(id){
+  if(!confirm('یہ آرڈر حذف کریں؟')) return;
+  db.orders=db.orders.filter(x=>x.id!==id);
+  rtdb.ref('orders/'+id).remove();
+  save(); vOrders();
+}
+
+/* ---------- رائڈرز ---------- */
+function vRiders(){
+  const active=db.riders.filter(r=>r.active);
+  $('#main').innerHTML=`
+    <div class="card">
+      <h3>➕ نیا رائڈر شامل کریں</h3>
+      <form onsubmit="event.preventDefault();db.riders.push({id:uid(),name:this.n.value.trim(),phone:this.p.value.trim(),active:true});save();vRiders()">
+        <label>نام</label><input name="n" required>
+        <label>موبائل نمبر</label><input name="p" type="tel" dir="ltr">
+        <button class="btn" style="margin-top:10px">محفوظ کریں</button>
+      </form>
+    </div>
+    <div class="card"><h3>رائڈرز (${active.length})</h3>${db.riders.map(r=>`<div class="line row sp"><span><b>${esc(r.name)}</b> <span class="muted" dir="ltr">${esc(r.phone)}</span></span><button onclick="const x=db.riders.find(a=>a.id==='${r.id}');x.active=!x.active;save();vRiders()">${r.active?'غیر فعال':'فعال'}</button></div>`).join('')||'ابھی کوئی رائڈر شامل نہیں'}</div>
+    <div class="card"><h3>🔄 قیمت تبدیلی کا لائیو ریکارڈ</h3>${db.priceLogs.slice().reverse().slice(0,30).map(x=>`<div class="line">آرڈر ${x.orderNo} • <b>${esc(x.item)}</b>: ${rs(x.old)} → <b class="green">${rs(x.next)}</b><div class="muted">${esc(x.rider||'رائڈر')} • ${when(x.at)} ${esc(x.reason||'')}</div></div>`).join('')||'ابھی کوئی تبدیلی نہیں'}</div>
+  `;
+}
+
+/* ---------- گاہک ---------- */
+function vCust(){
+  $('#main').innerHTML=`<div class="card scroll"><table><tr><th>نام</th><th>واٹس ایپ</th><th>پتہ</th><th>ادھار</th></tr>${db.customers.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td dir="ltr">${esc(c.wa)}</td><td>${esc(c.address)}</td><td>${rs(balance(c.id))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">کوئی گاہک نہیں</td></tr>'}</table></div>`;
+}
+
+/* ---------- اشیاء ---------- */
+function vItems(){
+  $('#main').innerHTML=`<div class="card scroll"><table><tr><th>نام</th><th>قسم</th><th>ریٹ (لائیو سنک)</th></tr>${db.items.map(i=>`<tr><td>${esc(i.emoji)} <b>${esc(i.name)}</b></td><td>${esc(i.cat)}</td><td><input style="width:95px" type="number" value="${i.price}" onchange="setPrice('${i.id}',this.value)"></td></tr>`).join('')}</table></div>`;
+}
+function setPrice(id,v){
+  const p=num(v);
+  const item=db.items.find(i=>i.id===id);
+  if(item){ item.price=p; save(); rtdb.ref('items/'+id+'/price').set(p); toast('ریٹ اپ ڈیٹ اور سنک ہو گیا'); }
+}
+
+/* ---------- کمائی ---------- */
+function vRep(){
+  const done=db.orders.filter(s=>s.status==='done');
+  const sum=f=>done.reduce((a,s)=>a+f(s),0);
+  $('#main').innerHTML=`<div class="stats">
+    <div class="card">کل کمائی<b class="green">${rs(sum(s=>s.comm+s.fee-s.disc))}</b></div>
+    <div class="card">مکمل آرڈرز<b>${done.length}</b></div>
+    <div class="card">کل خریداری<b>${rs(sum(s=>(s.lines||[]).reduce((x,l)=>x+l.amt,0)))}</b></div>
+  </div>`;
+}
+
+/* ---------- سیٹنگز ---------- */
+function vSet(){
+  const s=db.info;
+  $('#main').innerHTML=`<div class="card">
+    <label>سروس کا نام</label><input value="${esc(s.name)}" onchange="db.info.name=this.value.trim()||NAME;save();show()">
+    <label>آن لائن ویب سائٹ کا لنک (Netlify / GitHub Pages URL)</label>
+    <input dir="ltr" placeholder="https://3star-delivery.netlify.app/" value="${esc(s.baseUrl||'')}" onchange="db.info.baseUrl=this.value.trim();save();toast('ویب لنک محفوظ ہو گیا')">
+    <div class="muted">یہاں وہ لنک لکھیں جہاں آپ نے <b>rider.html</b> اور <b>track.html</b> اپ لوڈ کی ہیں۔</div>
+  </div>`;
+}
+
+show();
+</script>
+</body>
+</html>
